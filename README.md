@@ -1,6 +1,6 @@
 # odp-directory-v0.6
 
-🇬🇧 English · 🇷🇺 [Русский](README.ru.md)
+🇬🇧 English · 🇷🇺 [Русский](docs/README.ru.md)
 
 **A curated directory of Object Digital Passport profile IDs, verified against the domains their
 owners publish them on.** Registry generation **v0.6** — Polygon mainnet,
@@ -9,7 +9,7 @@ owners publish them on.** Registry generation **v0.6** — Polygon mainnet,
 This is a working directory with real entries, not a demonstration. The format it uses, the
 validator, and the re-checking bot come from
 [`odp-profile-directory`](https://github.com/object-digital-passport/odp-profile-directory) —
-read [SPECIFICATION.md](SPECIFICATION.md) there or here for the normative rules.
+read [SPECIFICATION.md](docs/SPECIFICATION.md) there or here for the normative rules.
 
 ---
 
@@ -66,7 +66,7 @@ go stale after 183 days.
 
 ## Adding an entry
 
-Open a pull request with one row, sorted by `profileId`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Open a pull request with one row, sorted by `profileId`. See [CONTRIBUTING.md](docs/CONTRIBUTING.md).
 CI checks the format; a maintainer checks that the domain is genuinely the organization's before
 merging.
 
@@ -80,10 +80,10 @@ node tools/recheck.mjs --only=<profileId> --dry-run
 
 You do not have to use this list. Fork
 [`odp-profile-directory`](https://github.com/object-digital-passport/odp-profile-directory),
-point `config.json` at your registry, and apply your own admission rules. Many directories with
+point `tools/config.json` at your registry, and apply your own admission rules. Many directories with
 different operators are healthier than one that quietly becomes the authority.
 
 ## Licence
 
-Data (`odp-directory-v0.6.csv`, `directory.json`) — [CC0 1.0](LICENSE-DATA).
-Everything else — [MIT](LICENSE-CODE).
+Data (`odp-directory-v0.6.csv`, `directory.json`) — [CC0 1.0](LICENSE).
+Everything else — [MIT](LICENSE).

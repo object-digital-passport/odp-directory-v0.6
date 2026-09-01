@@ -1,8 +1,8 @@
 # odp-directory-v0.6
 
-🇷🇺 Русский · 🇬🇧 [English](README.md)
+🇷🇺 Русский · 🇬🇧 [English](../README.md)
 
-> **Нормативный источник — английский [`README.md`](README.md).** Перевод сделан для удобства и
+> **Нормативный источник — английский [`README.md`](../README.md).** Перевод сделан для удобства и
 > может содержать ошибки.
 
 **Кураторский каталог ODP-профилей, проверенных по доменам, на которых их владельцы публикуют
@@ -84,10 +84,10 @@ node tools/recheck.mjs --only=<profileId> --dry-run
 
 Пользоваться этим списком необязательно. Форкните
 [`odp-profile-directory`](https://github.com/object-digital-passport/odp-profile-directory),
-направьте `config.json` на свой реестр и применяйте свои правила приёма. Много каталогов с
+направьте `tools/config.json` на свой реестр и применяйте свои правила приёма. Много каталогов с
 разными операторами здоровее, чем один, который тихо становится авторитетом.
 
 ## Лицензия
 
-Данные (`odp-directory-v0.6.csv`, `directory.json`) — [CC0 1.0](LICENSE-DATA).
-Всё остальное — [MIT](LICENSE-CODE).
+Данные (`odp-directory-v0.6.csv`, `directory.json`) — [CC0 1.0](../LICENSE).
+Всё остальное — [MIT](../LICENSE).
