@@ -1,6 +1,6 @@
 # Contributing
 
-🇬🇧 English · 🇷🇺 [Русский](CONTRIBUTING.ru.md)
+**🇬🇧 English** · [🇷🇺 Русский](CONTRIBUTING.ru.md)
 
 ## Adding a profile
 

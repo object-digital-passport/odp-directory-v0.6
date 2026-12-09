@@ -1,6 +1,6 @@
 # Как участвовать
 
-🇷🇺 Русский · 🇬🇧 [English](CONTRIBUTING.md)
+[🇬🇧 English](CONTRIBUTING.md) · **🇷🇺 Русский**
 
 > **Нормативный источник — английский [`CONTRIBUTING.md`](CONTRIBUTING.md).** Перевод сделан для
 > удобства и может содержать ошибки.

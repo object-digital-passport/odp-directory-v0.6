@@ -1,6 +1,6 @@
 # odp-directory-v0.6
 
-🇬🇧 English · 🇷🇺 [Русский](docs/README.ru.md)
+**🇬🇧 English** · [🇷🇺 Русский](docs/README.ru.md)
 
 **A curated directory of Object Digital Passport profile IDs, verified against the domains their
 owners publish them on.** Registry generation **v0.6** — Polygon mainnet,

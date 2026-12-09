@@ -1,6 +1,6 @@
 # Directory format — normative description
 
-🇬🇧 English · 🇷🇺 [Русский](SPECIFICATION.ru.md)
+**🇬🇧 English** · [🇷🇺 Русский](SPECIFICATION.ru.md)
 
 **Version 1.** This document describes the CSV interchange format used by this repository.
 
