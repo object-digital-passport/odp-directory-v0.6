@@ -6,7 +6,7 @@
 owners publish them on.** Registry generation **v0.6** — Polygon mainnet,
 `0x012aC6393464A73EC16131D701ff2e000695b91b`.
 
-This is a working directory with real entries, not a demonstration. The format it uses, the
+Accepts independently curated v0.6 listings; consult `rowCount` in `directory.json` for current coverage. The format it uses, the
 validator, and the re-checking bot come from
 [`odp-profile-directory`](https://github.com/object-digital-passport/odp-profile-directory) —
 read [SPECIFICATION.md](docs/SPECIFICATION.md) there or here for the normative rules.
@@ -16,7 +16,7 @@ read [SPECIFICATION.md](docs/SPECIFICATION.md) there or here for the normative r
 ## What this list is, and what it is not
 
 - **Rows are selected by the maintainer of this repository.** This is editorial curation, not
-  protocol truth. ODP has no central registry and this file is not one.
+  protocol truth. This file is not the registry and does not establish real-world identity.
 - **Absence means nothing.** Most legitimate organizations are not here. Never present "not in
   this directory" as a warning about anyone.
 - **Presence is not a guarantee.** It means the profile ID was found published on that
@@ -37,7 +37,7 @@ ambiguous across registry generations.
 https://raw.githubusercontent.com/object-digital-passport/odp-directory-v0.6/main/directory.json
 ```
 
-Honour the status rules. They are not advisory:
+The historical status rules below apply only to v0.6. For v0.7 follow [SPEC §22.10](https://github.com/object-digital-passport/specifications/blob/main/SPEC.md#2210-institution-identity-and-independent-directories-a6), not this table.
 
 | `status` | Show |
 |:--|:--|
