@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyEvidence, stateForEvidence, encodeGetCreator, decodeCreatorWallet } from "../tools/recheck-evidence.mjs";
+import { classifyEvidence, stateForEvidence, encodeGetCreator, decodeCreatorWallet, publishedWallet } from "../tools/recheck-evidence.mjs";
 
 const config = { chainId: 137, registryAddress: "0xabc" };
 const entry = { profileId: "B-123", evidenceHost: "brand.example" };
@@ -43,4 +43,14 @@ test("getCreator call data and result decoding", () => {
   assert.equal(decodeCreatorWallet(result), `0x${"ab".repeat(20)}`);
   assert.equal(decodeCreatorWallet("0x"), null);
   assert.equal(decodeCreatorWallet(`0x${"1".repeat(64 * 5)}`), null);
+});
+
+test("malformed documents never throw, whatever the helper", () => {
+  const bad = [{ odp: 1, chainId: 137, registry: "0xabc", profiles: {} },
+    { odp: 1, chainId: 137, registry: "0xabc", profiles: [{ profileId: "B-123", registry: 5 }] },
+    { odp: 1, chainId: 137, profiles: [{ profileId: "B-123" }] }, null, [], "x"];
+  for (const d of bad) {
+    assert.equal(publishedWallet(d, entry, config), null);
+    assert.equal(classifyEvidence(d, entry, config), "UNREADABLE");
+  }
 });

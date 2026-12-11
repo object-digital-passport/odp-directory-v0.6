@@ -4,24 +4,27 @@ const matches = (profile, doc, entry, config) =>
   (profile.registry ?? doc.registry).toLowerCase() === config.registryAddress.toLowerCase() &&
   (profile.chainId ?? doc.chainId) === config.chainId;
 
-/** The `wallet` an entry publishes for this profile in this registry, or null when it publishes none. */
+// SPEC §22.10 envelope: top-level chainId and registry are required even when entries override them.
+function validShape(doc) {
+  if (!doc || typeof doc !== "object" || doc.odp !== 1 || !Array.isArray(doc.profiles)) return false;
+  if (typeof doc.registry !== "string" || !Number.isSafeInteger(doc.chainId)) return false;
+  return doc.profiles.every((profile) => profile && typeof profile === "object" && !Array.isArray(profile) &&
+    typeof profile.profileId === "string" &&
+    (profile.wallet === undefined || typeof profile.wallet === "string") &&
+    typeof (profile.registry ?? doc.registry) === "string" &&
+    Number.isSafeInteger(profile.chainId ?? doc.chainId));
+}
+
+/** The `wallet` an entry publishes for this profile in this registry, or null when none (or the document is malformed). */
 export function publishedWallet(doc, entry, config) {
-  const hit = doc?.profiles?.find((p) => p && typeof p === "object" && p.profileId === entry.profileId && matches(p, doc, entry, config));
+  if (!validShape(doc)) return null;
+  const hit = doc.profiles.find((p) => matches(p, doc, entry, config));
   return typeof hit?.wallet === "string" ? hit.wallet : null;
 }
 
 // registryWallet: getCreator(profileId).wallet read from the registry; undefined = not looked up / lookup failed.
 export function classifyEvidence(doc, entry, config, registryWallet) {
-  if (!doc || typeof doc !== "object" || doc.odp !== 1 || !Array.isArray(doc.profiles)) return "UNREADABLE";
-  // SPEC §22.10 envelope: top-level chainId and registry are required even when entries override them.
-  if (typeof doc.registry !== "string" || !Number.isSafeInteger(doc.chainId)) return "UNREADABLE";
-  for (const profile of doc.profiles) {
-    if (!profile || typeof profile !== "object" || Array.isArray(profile) ||
-        typeof profile.profileId !== "string" ||
-        (profile.wallet !== undefined && typeof profile.wallet !== "string") ||
-        typeof (profile.registry ?? doc.registry) !== "string" ||
-        !Number.isSafeInteger(profile.chainId ?? doc.chainId)) return "UNREADABLE";
-  }
+  if (!validShape(doc)) return "UNREADABLE";
   const hits = doc.profiles.filter((p) => matches(p, doc, entry, config));
   if (hits.length === 0) return "MISSING";
   // SPEC §22.10: a supplied wallet counts only if it equals getCreator(profileId).wallet.
