@@ -9,6 +9,7 @@
     "validate": "node tools/validate.mjs",
     "build": "node tools/build.mjs",
     "check": "node tools/validate.mjs && node tools/build.mjs --check",
-    "recheck": "node tools/recheck.mjs"
+    "recheck": "node tools/recheck.mjs",
+    "test": "node --test tests/*.test.mjs"
   }
 }
