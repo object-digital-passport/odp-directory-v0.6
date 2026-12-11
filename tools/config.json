@@ -5,6 +5,7 @@
   "network": "polygon-mainnet",
   "registryAddress": "0x3281492981dcd492cc2f7c17398134e1d3b5ca1f",
   "csvFile": "odp-directory-v0.7.csv",
+  "rpcUrl": "https://polygon-bor-rpc.publicnode.com",
   "unreachableAfterConsecutiveFailures": 3,
   "manualEntryStaleAfterDays": 183
 }

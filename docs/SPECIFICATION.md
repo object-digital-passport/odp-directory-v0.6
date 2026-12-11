@@ -106,8 +106,9 @@ finding is not a finding.
   the human page. The document **MUST** be `{"odp": 1, "chainId", "registry", "profiles": [...]}` served over HTTPS as
   `application/json`, without redirects. A profile counts as listed only when the entry's `profileId` matches **and**
   its effective `chainId` (a number) and `registry` match the file's registry. A document that does not
-  fit this shape is **UNREADABLE**. The optional `wallet` field is not checked here: it is read from the
-  registry (`getCreator`).
+  fit this shape is **UNREADABLE**. When an entry carries `wallet`, it counts only if it equals
+  `getCreator(profileId).wallet` read from the registry (case-insensitive); an unavailable registry read is
+  inconclusive, never a warning. The RPC is `ODP_POLYGON_RPC_URL` or `rpcUrl` in `tools/config.json`.
 - A non-JSON 200 response (a single-page app answering every path) is **UNREADABLE**, not
   `removed`.
 - `unreachable` **SHOULD** be set only after several consecutive failures — three in this

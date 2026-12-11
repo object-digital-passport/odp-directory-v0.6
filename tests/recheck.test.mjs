@@ -30,7 +30,7 @@ function row(over = {}) {
 }
 
 /** Runs recheck against one row and one canned HTTP answer; returns the row, state and stdout. */
-function recheck({ entry = row(), state = {}, fixture }) {
+function recheck({ entry = row(), state = {}, fixture, rpc }) {
   const dir = mkdtempSync(join(tmpdir(), "odp-recheck-"));
   try {
     mkdirSync(join(dir, "tools", "state"), { recursive: true });
@@ -40,7 +40,7 @@ function recheck({ entry = row(), state = {}, fixture }) {
     const r = spawnSync(
       process.execPath,
       ["--import", join(root, "tests", "fetch-stub.mjs"), join(dir, "tools", "recheck.mjs")],
-      { cwd: dir, encoding: "utf8", env: { ...process.env, ODP_FIXTURE: JSON.stringify(fixture) } },
+      { cwd: dir, encoding: "utf8", env: { ...process.env, ODP_FIXTURE: JSON.stringify(fixture), ...(rpc ? { ODP_RPC_FIXTURE: JSON.stringify(rpc) } : {}) } },
     );
     assert.equal(r.status, 0, r.stderr);
     const [, line] = readFileSync(join(dir, config.csvFile), "utf8").trimEnd().split("\n");
@@ -132,13 +132,45 @@ test("a doc without odp:1 or a non-JSON content type is unreadable, never a warn
   }
 });
 
-test("an optional wallet field does not stop a listed profile counting", () => {
-  const r = recheck({ fixture: legacy({}, [{ profileId: ID, wallet: "0x0000000000000000000000000000000000000002" }]) });
-  assert.equal(r.row.status, "active");
+const W1 = "0x00000000000000000000000000000000000000aa";
+const creatorReply = (wallet) => ({
+  status: 200,
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, result: `0x${(32).toString(16).padStart(64, "0")}${(128).toString(16).padStart(64, "0")}${wallet.slice(2).padStart(64, "0")}${"0".repeat(64)}${"0".repeat(64)}` }),
 });
 
-test("state without a v0.7 source key (e.g. from v0.6) is discarded: no warning can come from it", () => {
-  const state = { [ID]: { consecutiveFailures: 0, everFound: true } }; // pre-migration shape
-  const fixture = legacy({ registry: "0x0000000000000000000000000000000000000001" });
-  assert.notEqual(recheck({ state, fixture }).row.status, "removed");
+test("a published wallet equal to the registry's (case-insensitive) counts", () => {
+  const r = recheck({ fixture: legacy({}, [{ profileId: ID, wallet: W1.toUpperCase().replace("0X", "0x") }]), rpc: creatorReply(W1) });
+  assert.equal(r.row.status, "active");
+  assert.equal(r.state.lastResult, "OK");
+});
+
+test("a published wallet different from the registry's does not count: removed only if ever found", () => {
+  const fixture = legacy({}, [{ profileId: ID, wallet: "0x00000000000000000000000000000000000000bb" }]);
+  assert.equal(recheck({ state: seen(), fixture, rpc: creatorReply(W1) }).row.status, "removed");
+  const never = recheck({ state: seen({ everFound: false }), fixture, rpc: creatorReply(W1) });
+  assert.equal(never.row.status, "active");
+  assert.equal(never.state.everFound, false);
+});
+
+test("an unavailable registry lookup is inconclusive, never a warning", () => {
+  const fixture = legacy({}, [{ profileId: ID, wallet: W1 }]);
+  for (const rpc of [undefined, { status: 500 }, { status: 200, body: "{}" }]) {
+    const r = recheck({ state: seen(), fixture, rpc });
+    assert.equal(r.row.status, "active");
+    assert.equal(r.state.lastResult, "UNREADABLE");
+  }
+});
+
+test("an active row with no saved history keeps the retry threshold on its first failed check", () => {
+  for (const fixture of [{ status: 503 }, { throw: "ETIMEDOUT" }]) {
+    const r = recheck({ fixture });
+    assert.equal(r.row.status, "active");
+    assert.equal(r.state.consecutiveFailures, 1);
+  }
+});
+
+test("a known evidence source that changed invalidates the status at once", () => {
+  const state = seen();
+  state[ID].source = `${config.chainId}:0x0000000000000000000000000000000000000001:fixture.example`;
+  assert.equal(recheck({ state, fixture: { status: 503 } }).row.status, "unreachable");
 });

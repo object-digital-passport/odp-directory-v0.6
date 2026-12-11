@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { readDirectory, writeDirectory } from "./csv.mjs";
-import { classifyEvidence, stateForEvidence } from "./recheck-evidence.mjs";
+import { classifyEvidence, stateForEvidence, publishedWallet, encodeGetCreator, decodeCreatorWallet } from "./recheck-evidence.mjs";
 
 const toolsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(toolsDir, "..");
@@ -25,6 +25,23 @@ const only = process.argv.find((a) => a.startsWith("--only="))?.slice("--only=".
 const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : {};
 const entries = readDirectory(csvPath);
 const now = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+
+// Public RPC by default; set ODP_POLYGON_RPC_URL to use your own. undefined = lookup failed (inconclusive).
+async function readRegistryWallet(profileId) {
+  try {
+    const res = await fetch(process.env.ODP_POLYGON_RPC_URL || config.rpcUrl, {
+      method: "POST",
+      redirect: "error",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: config.registryAddress, data: encodeGetCreator(profileId) }, "latest"] }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return undefined;
+    return decodeCreatorWallet((await res.json()).result) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** OK, MISSING (endpoint fine, profile absent), or UNREADABLE (nothing conclusive). */
 async function probe(entry) {
@@ -62,7 +79,9 @@ async function probe(entry) {
     // publish the endpoint, not a site that withdrew a profile.
     return { kind: "UNREADABLE", detail: "response is not JSON" };
   }
-  const kind = classifyEvidence(doc, entry, config);
+  let registryWallet;
+  if (publishedWallet(doc, entry, config)) registryWallet = await readRegistryWallet(entry.profileId);
+  const kind = classifyEvidence(doc, entry, config, registryWallet);
   if (kind === "UNREADABLE") return { kind, detail: "unsupported or malformed profile data" };
   return kind === "OK" ? { kind } :
     { kind, detail: `endpoint served, ${entry.profileId} not listed for registry ${config.registryAddress}` };
@@ -77,7 +96,8 @@ for (const entry of entries) {
   const before = entry.status;
   const previous = state[entry.profileId];
   const s = (state[entry.profileId] = stateForEvidence(previous, entry, config));
-  if (s !== previous) entry.status = "unreachable";
+  // Only a known evidence source that changed invalidates the status at once; no saved history just starts counting.
+  if (s !== previous && previous?.source) entry.status = "unreachable";
   const result = await probe(entry);
   entry.lastCheckedAt = now;
 

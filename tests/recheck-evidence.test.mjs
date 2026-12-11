@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyEvidence, stateForEvidence } from "../tools/recheck-evidence.mjs";
+import { classifyEvidence, stateForEvidence, encodeGetCreator, decodeCreatorWallet } from "../tools/recheck-evidence.mjs";
 
 const config = { chainId: 137, registryAddress: "0xabc" };
 const entry = { profileId: "B-123", evidenceHost: "brand.example" };
@@ -25,4 +25,22 @@ test("success history never follows a changed or unknown evidence source", () =>
   assert.equal(stateForEvidence(saved, { ...entry, evidenceHost: "other.example" }, config).everFound, false);
   assert.equal(stateForEvidence({ everFound: true }, entry, config).everFound, false);
   assert.equal(stateForEvidence(saved, entry, { ...config, chainId: 1 }).everFound, false);
+});
+
+test("a supplied wallet needs the registry's value; no lookup result is inconclusive", () => {
+  const withWallet = { ...doc, profiles: [{ profileId: "B-123", wallet: "0xAA" }] };
+  assert.equal(classifyEvidence(withWallet, entry, config, "0xaa"), "OK");
+  assert.equal(classifyEvidence(withWallet, entry, config, "0xbb"), "MISSING");
+  assert.equal(classifyEvidence(withWallet, entry, config, undefined), "UNREADABLE");
+  assert.equal(classifyEvidence({ ...doc, profiles: [{ profileId: "B-123", wallet: 5 }] }, entry, config), "UNREADABLE");
+});
+
+test("getCreator call data and result decoding", () => {
+  const data = encodeGetCreator("B-123");
+  assert.match(data, /^0xaf0b77c6/);
+  assert.equal(data.length, 2 + 8 + 64 * 3);
+  const result = `0x${"0".repeat(62)}20${"0".repeat(62)}80${"0".repeat(24)}${"ab".repeat(20)}${"0".repeat(128)}`;
+  assert.equal(decodeCreatorWallet(result), `0x${"ab".repeat(20)}`);
+  assert.equal(decodeCreatorWallet("0x"), null);
+  assert.equal(decodeCreatorWallet(`0x${"1".repeat(64 * 5)}`), null);
 });
