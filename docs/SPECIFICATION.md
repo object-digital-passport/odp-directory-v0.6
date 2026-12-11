@@ -8,7 +8,7 @@ It is an **excerpt for convenience**. The normative source for everything about 
 profile IDs, the public identity requirement, the `.well-known/odp.json` endpoint, affiliation,
 and what a directory may claim — is
 [`SPEC.md`](https://github.com/object-digital-passport/specifications/blob/main/SPEC.md), §3 and
-§4. Where this file and `SPEC.md` disagree, `SPEC.md` wins.
+§22.10. Where this file and `SPEC.md` disagree, `SPEC.md` wins.
 
 Key words **MUST**, **MUST NOT**, **SHOULD**, **MAY** are used as in RFC 2119.
 
@@ -41,7 +41,7 @@ and contract address for it **MUST** be recorded in `tools/config.json` and carr
 `directory.json`.
 
 A profile ID is meaningless without its registry: the same wallet receives a **different**
-profile ID in a different deployment (`SPEC.md`, "0.x deployments"). A directory that omits the
+profile ID in a different deployment (`SPEC.md` §7, "Superseded lines"). A directory that omits the
 registry is ambiguous the day a new generation ships.
 
 ## 3. Encoding and layout
@@ -102,9 +102,13 @@ finding is not a finding.
 
 ## 6. Re-checking
 
-- Machine re-checks read `https://<evidenceHost>/.well-known/odp.json` (`SPEC.md` §3) — never
-  the human page. A profile counts as listed only when the entry's `profileId` matches **and**
-  its effective `chainId` and `registry` match the file's registry.
+- Machine re-checks read `https://<evidenceHost>/.well-known/odp.json` (`SPEC.md` §22.10) — never
+  the human page. The document **MUST** be `{"odp": 1, "chainId", "registry", "profiles": [...]}` served over HTTPS as
+  `application/json`, without redirects. A profile counts as listed only when the entry's `profileId` matches **and**
+  its effective `chainId` (a number) and `registry` match the file's registry. A document that does not
+  fit this shape is **UNREADABLE**. When an entry carries `wallet`, it counts only if it equals
+  `getCreator(profileId).wallet` read from the registry (case-insensitive); an unavailable registry read is
+  inconclusive, never a warning. The RPC is `ODP_POLYGON_RPC_URL` or `rpcUrl` in `tools/config.json`.
 - A non-JSON 200 response (a single-page app answering every path) is **UNREADABLE**, not
   `removed`.
 - `unreachable` **SHOULD** be set only after several consecutive failures — three in this

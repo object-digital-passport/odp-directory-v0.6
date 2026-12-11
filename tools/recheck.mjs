@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { readDirectory, writeDirectory } from "./csv.mjs";
+import { classifyEvidence, stateForEvidence, publishedWallet, encodeGetCreator, decodeCreatorWallet } from "./recheck-evidence.mjs";
 
 const toolsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(toolsDir, "..");
@@ -25,14 +26,31 @@ const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")
 const entries = readDirectory(csvPath);
 const now = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
+// Public RPC by default; set ODP_POLYGON_RPC_URL to use your own. undefined = lookup failed (inconclusive).
+async function readRegistryWallet(profileId) {
+  try {
+    const res = await fetch(process.env.ODP_POLYGON_RPC_URL || config.rpcUrl, {
+      method: "POST",
+      redirect: "error",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: config.registryAddress, data: encodeGetCreator(profileId) }, "latest"] }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return undefined;
+    return decodeCreatorWallet((await res.json()).result) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** OK, MISSING (endpoint fine, profile absent), or UNREADABLE (nothing conclusive). */
 async function probe(entry) {
   const url = `https://${entry.evidenceHost}/.well-known/odp.json`;
   let res;
   try {
     res = await fetch(url, {
-      redirect: "follow",
-      headers: { accept: "application/json", "user-agent": "odp-profile-directory recheck" },
+      redirect: "error",
+      headers: { accept: "application/json", "user-agent": "odp-directory recheck" },
       signal: AbortSignal.timeout(15000),
     });
   } catch (err) {
@@ -40,25 +58,33 @@ async function probe(entry) {
   }
   if (!res.ok) return { kind: "UNREADABLE", detail: `HTTP ${res.status}` };
 
+  if (!/^application\/json(?:\s*;|\s*$)/i.test(res.headers.get("content-type") ?? "")) return { kind: "UNREADABLE", detail: "response is not application/json" };
   let doc;
   try {
-    doc = JSON.parse(await res.text());
+    const reader = res.body?.getReader();
+    if (!reader) return { kind: "UNREADABLE", detail: "empty response" };
+    const chunks = []; let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 1048576) { await reader.cancel(); return { kind: "UNREADABLE", detail: "response too large" }; }
+      chunks.push(value);
+    }
+    const body = new Uint8Array(size); let offset = 0;
+    for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+    doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
   } catch {
     // A single-page app answers 200 with HTML for every path. That is a site that does not
     // publish the endpoint, not a site that withdrew a profile.
     return { kind: "UNREADABLE", detail: "response is not JSON" };
   }
-  if (!Array.isArray(doc.profiles)) return { kind: "UNREADABLE", detail: "no profiles array" };
-
-  const wanted = config.registryAddress.toLowerCase();
-  const listed = doc.profiles.some((p) => {
-    const registry = (p.registry ?? doc.registry ?? "").toLowerCase();
-    const chainId = p.chainId ?? doc.chainId;
-    return p.profileId === entry.profileId && registry === wanted && Number(chainId) === config.chainId;
-  });
-  return listed
-    ? { kind: "OK" }
-    : { kind: "MISSING", detail: `endpoint served, ${entry.profileId} not listed for registry ${config.registryAddress}` };
+  let registryWallet;
+  if (publishedWallet(doc, entry, config) !== null) registryWallet = await readRegistryWallet(entry.profileId);
+  const kind = classifyEvidence(doc, entry, config, registryWallet);
+  if (kind === "UNREADABLE") return { kind, detail: "unsupported or malformed profile data" };
+  return kind === "OK" ? { kind } :
+    { kind, detail: `endpoint served, ${entry.profileId} not listed for registry ${config.registryAddress}` };
 }
 
 let changed = 0;
@@ -67,8 +93,11 @@ for (const entry of entries) {
   if (entry.checkMethod !== "auto") continue;
   if (entry.status === "withdrawn") continue;
 
-  const s = (state[entry.profileId] ??= { consecutiveFailures: 0, everFound: false });
   const before = entry.status;
+  const previous = state[entry.profileId];
+  const s = (state[entry.profileId] = stateForEvidence(previous, entry, config));
+  // Only a known evidence source that changed invalidates the status at once; no saved history just starts counting.
+  if (s !== previous && previous?.source) entry.status = "unreachable";
   const result = await probe(entry);
   entry.lastCheckedAt = now;
 
