@@ -18,8 +18,9 @@ function validShape(doc) {
 /** The `wallet` an entry publishes for this profile in this registry, or null when none (or the document is malformed). */
 export function publishedWallet(doc, entry, config) {
   if (!validShape(doc)) return null;
-  const hit = doc.profiles.find((p) => matches(p, doc, entry, config));
-  return typeof hit?.wallet === "string" ? hit.wallet : null;
+  // Any matching entry with a wallet triggers the lookup, so entry order never changes the outcome.
+  const hit = doc.profiles.find((p) => matches(p, doc, entry, config) && typeof p.wallet === "string");
+  return hit ? hit.wallet : null;
 }
 
 // registryWallet: getCreator(profileId).wallet read from the registry; undefined = not looked up / lookup failed.

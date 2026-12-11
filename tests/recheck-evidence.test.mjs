@@ -54,3 +54,13 @@ test("malformed documents never throw, whatever the helper", () => {
     assert.equal(classifyEvidence(d, entry, config), "UNREADABLE");
   }
 });
+
+test("entry order does not change whether the wallet is looked up", () => {
+  const a = { profileId: "B-123" }, b = { profileId: "B-123", wallet: "0xAA" };
+  for (const profiles of [[a, b], [b, a]]) {
+    const d = { ...doc, profiles };
+    assert.equal(publishedWallet(d, entry, config), "0xAA");
+    assert.equal(classifyEvidence(d, entry, config, "0xaa"), "OK");
+    assert.equal(classifyEvidence(d, entry, config, undefined), "UNREADABLE");
+  }
+});
