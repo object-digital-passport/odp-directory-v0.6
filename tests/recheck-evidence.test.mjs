@@ -56,8 +56,14 @@ test("malformed documents never throw, whatever the helper", () => {
 });
 
 test("entry order does not change whether the wallet is looked up", () => {
-  const a = { profileId: "B-123" }, b = { profileId: "B-123", wallet: "0xAA" };
-  for (const profiles of [[a, b], [b, a]]) {
+  // An empty wallet string still counts as published: callers must test for null, not truthiness.
+  const a = { profileId: "B-123", wallet: "" }, b = { profileId: "B-123", wallet: "0xAA" };
+  assert.equal(publishedWallet({ ...doc, profiles: [a, b] }, entry, config), "");
+  assert.equal(classifyEvidence({ ...doc, profiles: [a, b] }, entry, config, "0xaa"), "OK");
+  assert.equal(classifyEvidence({ ...doc, profiles: [b, a] }, entry, config, "0xaa"), "OK");
+  assert.equal(classifyEvidence({ ...doc, profiles: [a] }, entry, config, "0xaa"), "MISSING");
+  const a2 = { profileId: "B-123" };
+  for (const profiles of [[a2, b], [b, a2]]) {
     const d = { ...doc, profiles };
     assert.equal(publishedWallet(d, entry, config), "0xAA");
     assert.equal(classifyEvidence(d, entry, config, "0xaa"), "OK");

@@ -80,7 +80,7 @@ async function probe(entry) {
     return { kind: "UNREADABLE", detail: "response is not JSON" };
   }
   let registryWallet;
-  if (publishedWallet(doc, entry, config)) registryWallet = await readRegistryWallet(entry.profileId);
+  if (publishedWallet(doc, entry, config) !== null) registryWallet = await readRegistryWallet(entry.profileId);
   const kind = classifyEvidence(doc, entry, config, registryWallet);
   if (kind === "UNREADABLE") return { kind, detail: "unsupported or malformed profile data" };
   return kind === "OK" ? { kind } :
