@@ -1,6 +1,8 @@
 // An unparseable or malformed response cannot prove that a profile was removed.
 export function classifyEvidence(doc, entry, config) {
   if (!doc || typeof doc !== "object" || doc.odp !== 1 || !Array.isArray(doc.profiles)) return "UNREADABLE";
+  // SPEC §22.10 envelope: top-level chainId and registry are required even when entries override them.
+  if (typeof doc.registry !== "string" || !Number.isSafeInteger(doc.chainId)) return "UNREADABLE";
   for (const profile of doc.profiles) {
     if (!profile || typeof profile !== "object" || Array.isArray(profile) ||
         typeof profile.profileId !== "string" ||
