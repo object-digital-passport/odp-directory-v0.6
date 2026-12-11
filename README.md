@@ -3,8 +3,12 @@
 **🇬🇧 English** · [🇷🇺 Русский](docs/README.ru.md)
 
 **A curated directory of Object Digital Passport profile IDs, verified against the domains their
-owners publish them on.** Registry generation **v0.6** — Polygon mainnet,
-`0x012aC6393464A73EC16131D701ff2e000695b91b`.
+owners publish them on.** Registry generation **v0.7** (`odp-0.7-redesign-8-polygon-20260925`) — Polygon mainnet (chain ID 137),
+`0x3281492981dcd492cc2f7c17398134e1d3b5ca1f`.
+
+> **Migrated from v0.6.** v0.6 and v0.7 are separate registries: a wallet gets a *different* profile ID in each,
+> so v0.6 rows were not reinterpreted. The v0.6 list (it had no rows) is kept in [`archive/`](archive/README.md).
+> The repository name still says `v0.6`; see the note in `archive/README.md`.
 
 This is a working directory with real entries, not a demonstration. The format it uses, the
 validator, and the re-checking bot come from
@@ -23,7 +27,7 @@ read [SPECIFICATION.md](docs/SPECIFICATION.md) there or here for the normative r
   organization's own domain, and was still there at `lastCheckedAt`. It says nothing about
   whether the organization is honest or whether its passports are accurate.
 - **Nothing in the protocol depends on this file.** Verification of any passport works without
-  it. See `SPEC.md` §4.
+  it. See `SPEC.md` §22.10.
 
 Every row exists because a person checked that the domain belongs to the organization it claims
 to. That judgement is the value here, and it is also the limit: it is one person's judgement.
@@ -59,6 +63,10 @@ Daily, the bot reads each organization's own endpoint:
 https://<domain>/.well-known/odp.json
 ```
 
+The file must be the v0.7 shape (`SPEC.md` §22.10): `{"odp": 1, "chainId": 137, "registry": "0x…", "profiles": [{"profileId": "…"}]}`,
+served over HTTPS as `application/json`, without redirects. A profile counts only when its `profileId`, `chainId` and
+`registry` match this directory's registry. Anything else is unreadable, never a warning.
+
 A warning is raised **only** when the endpoint still answers correctly and no longer lists a
 profile it used to list. Rows that were never machine-readable — social profiles,
 client-rendered pages — are marked `manual`, carry an archive snapshot of what a person saw, and
@@ -85,5 +93,5 @@ different operators are healthier than one that quietly becomes the authority.
 
 ## Licence
 
-Data (`odp-directory-v0.6.csv`, `directory.json`) — [CC0 1.0](LICENSE).
+Data (`odp-directory-v0.7.csv`, `directory.json`) — [CC0 1.0](LICENSE).
 Everything else — [MIT](LICENSE).

@@ -23,7 +23,7 @@ Pull request может открыть кто угодно и на любой п
 node tools/validate.mjs && node tools/build.mjs && node tools/recheck.mjs --only=<profileId> --dry-run
 ```
 
-Коммитьте и `odp-directory-v0.6.csv`, и пересобранный `directory.json`.
+Коммитьте и `odp-directory-v0.7.csv`, и пересобранный `directory.json`.
 
 ### Как заполнить строку
 
@@ -52,4 +52,4 @@ node tools/validate.mjs && node tools/build.mjs && node tools/recheck.mjs --only
 
 Изменения формата идут сначала наверх. Откройте обсуждение в
 [`object-digital-passport/specifications`](https://github.com/object-digital-passport/specifications/discussions):
-нормативный источник — `SPEC.md` §4, а этот репозиторий следует за ним.
+нормативный источник — `SPEC.md` §22.10, а этот репозиторий следует за ним.

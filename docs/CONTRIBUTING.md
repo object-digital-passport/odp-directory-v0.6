@@ -20,7 +20,7 @@ Before you open one:
 node tools/validate.mjs && node tools/build.mjs && node tools/recheck.mjs --only=<profileId> --dry-run
 ```
 
-Commit both `odp-directory-v0.6.csv` and the rebuilt `directory.json`.
+Commit both `odp-directory-v0.7.csv` and the rebuilt `directory.json`.
 
 ### Filling the row
 
@@ -49,4 +49,4 @@ can explain why it changed rather than silently forgetting it.
 
 Format changes belong upstream first. Open a discussion on
 [`object-digital-passport/specifications`](https://github.com/object-digital-passport/specifications/discussions)
-— `SPEC.md` §4 is the normative source, and this repository follows it.
+— `SPEC.md` §22.10 is the normative source, and this repository follows it.

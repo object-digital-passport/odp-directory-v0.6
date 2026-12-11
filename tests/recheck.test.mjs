@@ -1,5 +1,5 @@
-// Pins what tools/recheck.mjs does with the legacy /.well-known/odp.json shape, where
-// `registry` and `chainId` sit once at the top of the document instead of on every profile.
+// Pins what tools/recheck.mjs does with the v0.7 /.well-known/odp.json shape (SPEC §22.10):
+// {"odp":1,"chainId","registry","profiles":[{"profileId","wallet"?}]}, an entry MAY override chainId/registry.
 // Each case runs a COPY of tools/ in a temp directory, so the real CSV and state are never touched.
 // Run: npm test
 
@@ -16,6 +16,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const config = JSON.parse(readFileSync(join(root, "tools", "config.json"), "utf8"));
 const ID = "C-000-000-000-001";
 const REGISTRY = config.registryAddress;
+// History is keyed to chain:registry:host, so a v0.6-era state can never carry over to v0.7.
+const SOURCE = `${config.chainId}:${REGISTRY.toLowerCase()}:fixture.example`;
+const seen = (over = {}) => ({ [ID]: { source: SOURCE, consecutiveFailures: 0, everFound: true, ...over } });
 
 function row(over = {}) {
   const base = {
@@ -31,7 +34,7 @@ function recheck({ entry = row(), state = {}, fixture }) {
   const dir = mkdtempSync(join(tmpdir(), "odp-recheck-"));
   try {
     mkdirSync(join(dir, "tools", "state"), { recursive: true });
-    for (const f of ["recheck.mjs", "csv.mjs", "config.json"]) cpSync(join(root, "tools", f), join(dir, "tools", f));
+    for (const f of ["recheck.mjs", "recheck-evidence.mjs", "csv.mjs", "config.json"]) cpSync(join(root, "tools", f), join(dir, "tools", f));
     writeFileSync(join(dir, config.csvFile), `${COLUMNS.join(",")}\n${COLUMNS.map((c) => entry[c]).join(",")}\n`);
     writeFileSync(join(dir, "tools", "state", "recheck-state.json"), JSON.stringify(state));
     const r = spawnSync(
@@ -54,10 +57,10 @@ function recheck({ entry = row(), state = {}, fixture }) {
 
 const legacy = (over = {}, profiles = [{ profileId: ID }]) => ({
   status: 200,
-  body: JSON.stringify({ registry: REGISTRY, chainId: config.chainId, profiles, ...over }),
+  body: JSON.stringify({ odp: 1, registry: REGISTRY, chainId: config.chainId, profiles, ...over }),
 });
 
-test("legacy doc-level registry and chainId: listed profile is active", () => {
+test("v0.7 doc-level registry and chainId: listed profile is active", () => {
   const r = recheck({ entry: row({ status: "unreachable" }), fixture: legacy() });
   assert.equal(r.row.status, "active");
   assert.equal(r.state.everFound, true);
@@ -65,39 +68,41 @@ test("legacy doc-level registry and chainId: listed profile is active", () => {
   assert.match(r.row.lastCheckedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 });
 
-test("legacy registry address is compared case-insensitively", () => {
+test("registry address is compared case-insensitively", () => {
   const r = recheck({ fixture: legacy({ registry: REGISTRY.toLowerCase() }) });
   assert.equal(r.row.status, "active");
 });
 
-test("legacy chainId given as a string still matches", () => {
-  const r = recheck({ fixture: legacy({ chainId: String(config.chainId) }) });
+test("chainId given as a string is not accepted (UNREADABLE, never a warning)", () => {
+  const r = recheck({ state: seen(), fixture: legacy({ chainId: String(config.chainId) }) });
   assert.equal(r.row.status, "active");
+  assert.equal(r.state.lastResult, "UNREADABLE");
 });
 
-test("a profile-level registry/chainId overrides the legacy doc-level one", () => {
+test("a profile-level registry/chainId overrides the v0.7 doc-level one", () => {
   const profiles = [{ profileId: ID, registry: "0x0000000000000000000000000000000000000001" }];
-  const r = recheck({ state: { [ID]: { consecutiveFailures: 0, everFound: true } }, fixture: legacy({}, profiles) });
+  const r = recheck({ state: seen(), fixture: legacy({}, profiles) });
   assert.equal(r.row.status, "removed");
 });
 
-test("legacy doc listing the profile for another registry: removed only if it was ever found", () => {
+test("doc listing the profile for another registry: removed only if it was ever found", () => {
   const fixture = legacy({ registry: "0x0000000000000000000000000000000000000001" });
-  assert.equal(recheck({ state: { [ID]: { consecutiveFailures: 0, everFound: true } }, fixture }).row.status, "removed");
-  const never = recheck({ fixture });
+  assert.equal(recheck({ state: seen(), fixture }).row.status, "removed");
+  // Never found for this source: no warning, just a failure count.
+  const never = recheck({ state: seen({ everFound: false }), fixture });
   assert.equal(never.row.status, "active");
   assert.equal(never.state.consecutiveFailures, 1);
 });
 
-test("legacy doc listing the profile for another chain is MISSING", () => {
-  const r = recheck({ state: { [ID]: { consecutiveFailures: 0, everFound: true } }, fixture: legacy({ chainId: 1 }) });
+test("doc listing the profile for another chain is MISSING", () => {
+  const r = recheck({ state: seen(), fixture: legacy({ chainId: 1 }) });
   assert.equal(r.row.status, "removed");
   assert.match(r.out, /active -> removed/);
 });
 
-test("legacy doc without a profiles array is unreadable, never a warning", () => {
-  const body = JSON.stringify({ registry: REGISTRY, chainId: config.chainId });
-  const r = recheck({ state: { [ID]: { consecutiveFailures: 0, everFound: true } }, fixture: { status: 200, body } });
+test("doc without a profiles array is unreadable, never a warning", () => {
+  const body = JSON.stringify({ odp: 1, registry: REGISTRY, chainId: config.chainId });
+  const r = recheck({ state: seen(), fixture: { status: 200, body } });
   assert.equal(r.row.status, "active");
   assert.equal(r.state.lastResult, "UNREADABLE");
   assert.equal(r.state.consecutiveFailures, 1);
@@ -105,8 +110,35 @@ test("legacy doc without a profiles array is unreadable, never a warning", () =>
 
 test("HTML catch-all and HTTP errors are unreadable, and only the third failure marks unreachable", () => {
   for (const fixture of [{ status: 200, body: "<html></html>" }, { status: 503 }, { throw: "ECONNREFUSED" }]) {
-    const state = { [ID]: { consecutiveFailures: config.unreachableAfterConsecutiveFailures - 1, everFound: true } };
+    const state = seen({ consecutiveFailures: config.unreachableAfterConsecutiveFailures - 1 });
     assert.equal(recheck({ state, fixture }).row.status, "unreachable");
-    assert.equal(recheck({ fixture }).row.status, "active");
+    assert.equal(recheck({ state: seen(), fixture }).row.status, "active");
   }
+});
+
+test("the v0.6 registry is not the v0.7 registry: a doc listing only the old one is MISSING", () => {
+  const fixture = legacy({ registry: "0x012aC6393464A73EC16131D701ff2e000695b91b" });
+  assert.equal(recheck({ state: seen(), fixture }).row.status, "removed");
+});
+
+test("a doc without odp:1 or a non-JSON content type is unreadable, never a warning", () => {
+  const state = seen();
+  const noOdp = JSON.parse(legacy().body);
+  delete noOdp.odp;
+  for (const fixture of [{ status: 200, body: JSON.stringify(noOdp) }, { ...legacy(), contentType: "text/html" }]) {
+    const r = recheck({ state, fixture });
+    assert.equal(r.row.status, "active");
+    assert.equal(r.state.lastResult, "UNREADABLE");
+  }
+});
+
+test("an optional wallet field does not stop a listed profile counting", () => {
+  const r = recheck({ fixture: legacy({}, [{ profileId: ID, wallet: "0x0000000000000000000000000000000000000002" }]) });
+  assert.equal(r.row.status, "active");
+});
+
+test("state without a v0.7 source key (e.g. from v0.6) is discarded: no warning can come from it", () => {
+  const state = { [ID]: { consecutiveFailures: 0, everFound: true } }; // pre-migration shape
+  const fixture = legacy({ registry: "0x0000000000000000000000000000000000000001" });
+  assert.notEqual(recheck({ state, fixture }).row.status, "removed");
 });
